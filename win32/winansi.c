@@ -1552,6 +1552,43 @@ static int writeCon_utf8(int fd, const char *u8buf, size_t u8siz)
 }
 #endif
 
+#if ENABLE_FEATURE_UTF8_CHILD_ENV || ENABLE_FEATURE_UTF8_CONSOLE
+/*
+ * Give child processes a UTF-8 baseline without overriding explicit user
+ * choices:
+ * - LC_ALL/LANG=C.UTF-8 is the POSIX-level contract for programs which honor
+ *   the locale (perl, git, MSYS/Cygwin tools, ...);
+ * - Python is the notable Windows holdout: it ignores the locale and uses the
+ *   ANSI code page (e.g. GBK/CP936) for redirected stdio.  Ask it for UTF-8
+ *   stdio only, so open() keeps the locale default and legacy files keep
+ *   working.
+ *
+ * A shell cannot force every runtime to use UTF-8 on a pipe: Java, cmd.exe
+ * builtins and the C runtime choose ANSI/OEM themselves.  A parent capturing
+ * arbitrary child output must therefore normalize at its own boundary (trust
+ * valid UTF-8, otherwise decode with the active code page).
+ */
+static void child_utf8_env_init(void)
+{
+	if (getenv(BB_SKIP_UTF8_CHILD_ENV))
+		return;
+
+	if (!getenv("LC_ALL") && !getenv("LC_CTYPE") && !getenv("LANG")) {
+		setenv("LC_ALL", "C.UTF-8", 0);
+		setenv("LANG", "C.UTF-8", 0);
+	}
+
+	setenv("PYTHONIOENCODING", "utf-8", 0);
+}
+#endif
+
+#if ENABLE_FEATURE_UTF8_CHILD_ENV
+void FAST_FUNC utf8_child_env_init(void)
+{
+	child_utf8_env_init();
+}
+#endif
+
 #if ENABLE_FEATURE_UTF8_CONSOLE
 /*
  * Normalize the console and the child environment to UTF8, so that output
@@ -1584,8 +1621,9 @@ void FAST_FUNC console_utf8_init(void)
 	done = 1;
 
 	/* set only if not already set (replace=0) */
-	setenv("PYTHONIOENCODING", "utf-8", 0);
-	setenv("PYTHONUTF8", "1", 0);
+	child_utf8_env_init();
+	if (!getenv(BB_SKIP_UTF8_CHILD_ENV))
+		setenv("PYTHONUTF8", "1", 0);
 
 	if (getenv(BB_SKIP_UTF8_CONSOLE) || GetACP() != CP_UTF8)
 		return;
@@ -1663,6 +1701,10 @@ static int conout_conv_enabled(void)
  * Bytes of an incomplete sequence at the end of a write are carried
  * over to the next call, like writeCon_utf8() does.  Cross-call state
  * is shared between stdout and stderr, with the same caveats.
+ *
+ * This is the console-output half of the policy.  MothX's
+ * platform.DecodeProcessOutput applies the same run-based rule to
+ * captured pipes; keep the two layers aligned.
  */
 
 static unsigned char pending_bytes[4];

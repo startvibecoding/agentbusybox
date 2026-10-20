@@ -1368,6 +1368,9 @@ int main(int argc UNUSED_PARAM, char **argv)
 	 * system-generated error dialogs may be inconvenient. */
 	change_critical_error_dialogs(getenv(BB_CRITICAL_ERROR_DIALOGS));
 
+# if ENABLE_FEATURE_UTF8_CHILD_ENV
+	utf8_child_env_init();
+# endif
 # if ENABLE_FEATURE_UTF8_CONSOLE
 	console_utf8_init();
 # endif

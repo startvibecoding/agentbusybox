@@ -525,6 +525,30 @@ config FEATURE_UTF8_AUTODETECT
 	else the process ACP.  Set BB_CONS_ENCODING=<cp> in the environment
 	(e.g. 936 for GBK, 65001 to disable legacy decoding) to override.
 
+config FEATURE_UTF8_CHILD_ENV
+	bool "Normalize UTF-8 environment for child processes"
+	default y
+	depends on PLATFORM_MINGW32
+	help
+	  At startup set a UTF-8 child baseline (unless already set):
+	  LC_ALL/LANG=C.UTF-8 for POSIX-style programs, and
+	  PYTHONIOENCODING=utf-8 because Python ignores the locale when
+	  stdout/stderr are redirected.  This keeps the output of tools
+	  which honor those variables valid UTF-8 for a parent that
+	  captures pipes (editor, CI runner, AI agent).
+	  Only the stdio/ctype environment is changed: Python's
+	  locale-based default encoding for open() is left alone, so
+	  legacy files still work.
+	  A shell cannot force every Windows runtime to use UTF-8 on a
+	  pipe: Java, cmd.exe builtins and the C runtime choose the ANSI
+	  or OEM code page themselves.  A parent which accepts arbitrary
+	  child output should normalize it at the capture boundary
+	  (trust valid UTF-8, otherwise decode with the active code page).
+	  This does not touch the console code page; enable
+	  FEATURE_UTF8_CONSOLE in addition to force the console itself to
+	  UTF-8 (and to set PYTHONUTF8=1, which also changes open()).
+	  Set BB_SKIP_UTF8_CHILD_ENV in the environment to skip this.
+
 config FEATURE_UTF8_CONSOLE
 	bool "Switch console codepage to UTF8 at startup"
 	default n

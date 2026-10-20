@@ -2660,6 +2660,7 @@ extern const char bbvar[] ALIGN1;
 #define BB_CRITICAL_ERROR_DIALOGS bbafter(BB_SYSTEMROOT)
 #define BB_SKIP_UTF8_CONSOLE bbafter(BB_CRITICAL_ERROR_DIALOGS)
 #define BB_CONS_ENCODING bbafter(BB_SKIP_UTF8_CONSOLE)
+#define BB_SKIP_UTF8_CHILD_ENV bbafter(BB_CONS_ENCODING)
 #endif
 
 extern const int const_int_0;

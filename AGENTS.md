@@ -80,7 +80,16 @@ mkdir -p build-win64 && make O=build-win64 mingw64_defconfig && make O=build-win
     则按 UTF-8 解码;否则在段内交替——把"含 3/4 字节序列的合法 UTF-8 连续段"
     判为 UTF-8,其余按传统代码页解码(默认取控制台输出 CP,非 UTF-8 时;
     否则用进程 ACP;可用 `BB_CONS_ENCODING=<cp>` 覆盖,如 936),
-    统一经 `WriteConsoleW` 写出,解决 UTF-8/GBK 等混合输出的中文乱码
+    统一经 `WriteConsoleW` 写出,解决 UTF-8/GBK 等混合输出的中文乱码。
+    另注意:控制台转换只处理 **控制台** 输出;子进程把内容写进管道/文件时
+    busybox 无法改写。`FEATURE_UTF8_CHILD_ENV`(默认开启)在启动时设置
+    `LC_ALL`/`LANG=C.UTF-8`(未显式设置 locale 时)并注入
+    `PYTHONIOENCODING=utf-8`(未设置时),让遵守 POSIX locale 的工具和
+    Python 在重定向时也输出 UTF-8;`FEATURE_UTF8_CONSOLE` 进一步切换控制台
+    代码页并设置 `PYTHONUTF8=1`。
+    责任边界:shell 只能设置环境,不能强制 Java、cmd 内建命令、C 运行时等
+    自行选择 ACP/OEM 的进程在管道下输出 UTF-8;捕获管道的父进程必须在自己的
+    边界处做 UTF-8/legacy 归一化,不要假设 busybox 能兜底任意子进程编码。
   - `poll.c` / `select.c`:套接字 I/O 复用仿真;`popen.c`、`termios.c`、`mntent.c`、`glob.c`、
     `fnmatch.c`、`fnmatch2.c`、`regex*.c`(从 glibc 移植的正则)、`strptime.c` 等:libc 缺失函数补齐
   - `*.h` 影子头文件(dirent.h、glob.h、regex.h、poll.h、termios.h、mntent.h 等)

@@ -277,11 +277,17 @@ Windows 路径说明:统一使用正斜杠 `c:/path`、`//host/share/path`;
   `BB_OVERRIDE_APPLETS`(空格分隔的工具名列表)强制改用外部程序
 - **终端模式**:自动检测最佳终端处理方式;`BB_TERMINAL_MODE=1` 强制 ANSI 直通,
   `BB_TERMINAL_MODE=0` 强制用 Windows 控制台 API 仿真
-- **子进程 UTF-8 归一化**(UTF-8 构建,`FEATURE_UTF8_CONSOLE`):启动时把控制台输入/输出代码页
-  切换为 UTF-8(65001,退出时恢复),并在未设置时注入 `PYTHONIOENCODING=utf-8`、`PYTHONUTF8=1`,
-  使 Python / PowerShell / cmd 等子进程的输出统一为 UTF-8,与 BusyBox 内部编码一致,
-  避免中英混合输出乱码。设置 `BB_SKIP_UTF8_CONSOLE` 可跳过代码页切换;仍输出传统编码
-  (如 GBK)的程序可通过 `busybox iconv -f CP936 -t UTF-8` 管道转换
+- **子进程 UTF-8 环境**:开启 `FEATURE_UTF8_CHILD_ENV`(默认开启)时,若用户没有显式设置 locale,
+  启动阶段会设置 `LC_ALL`/`LANG=C.UTF-8`;同时(未设置时)注入 `PYTHONIOENCODING=utf-8`,
+  使遵守 POSIX locale 的工具和 Python 在 stdout/stderr 被管道或文件重定向时也输出 UTF-8,
+  编辑器 / CI / AI agent 捕获到的日志因此保持合法 UTF-8。UTF-8 构建再开启
+  `FEATURE_UTF8_CONSOLE` 时,还会把控制台输入/输出代码页切换为 UTF-8(65001,退出时恢复)
+  并额外设置 `PYTHONUTF8=1`,使 Python / PowerShell / cmd 等子进程与 BusyBox 内部编码一致。
+  设置 `BB_SKIP_UTF8_CHILD_ENV` / `BB_SKIP_UTF8_CONSOLE` 可跳过相应处理。
+  任何 shell 都无法强制所有 Windows 运行时在管道下输出 UTF-8:Java、`cmd.exe` 内建命令
+  和 C 运行时各自选择 ANSI/OEM 代码页。捕获任意子进程输出的父进程应在边界处做归一化
+  (合法 UTF-8 直接信任,否则按当前代码页解码);仍输出传统编码的程序也可通过
+  `busybox iconv -f CP936 -t UTF-8` 管道转换
 - **设备文件仿真**:`/dev/null`、`/dev/tty`、`/dev/zero`、`/dev/urandom` 可用于重定向与参数
 - **路径**:一律用正斜杠;网络路径 `//host/share/path`;`-X` shell 选项可禁止把反斜杠转为正斜杠
 - **安全提示**:把 busybox 进程加入 Windows 安全中心的排除项可显著提升性能
